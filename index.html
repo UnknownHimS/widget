@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Progress Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; }
+    h1 { text-align: center; }
+    form { margin-bottom: 20px; }
+    label { display: block; margin: 8px 0 4px; }
+    input, button { padding: 8px; width: 100%; box-sizing: border-box; }
+    button { margin-top: 12px; cursor: pointer; }
+    #chartContainer { margin-top: 40px; }
+  </style>
+</head>
+<body>
+  <h1>Progress Dashboard</h1>
+
+  <form id="progressForm" action="https://formspree.io/f/yourformid" method="POST">
+    <input type="hidden" name="clientId" id="clientIdInput" />
+    
+    <label for="dateInput">Date</label>
+    <input type="date" id="dateInput" name="date" required />
+
+    <label for="progressInput">Progress Value</label>
+    <input type="number" id="progressInput" name="progress" required min="0" step="any" />
+
+    <button type="submit">Submit Progress</button>
+  </form>
+
+  <div id="chartContainer">
+    <canvas id="progressChart"></canvas>
+  </div>
+
+  <script>
+    // Get client ID from URL param
+    const params = new URLSearchParams(window.location.search);
+    const clientId = params.get('client') || 'default-client';
+    document.getElementById('clientIdInput').value = clientId;
+
+    // Load existing data from localStorage or start empty
+    let progressData = JSON.parse(localStorage.getItem(clientId)) || [];
+
+    // Sort data by date ascending
+    progressData.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    // Prepare chart
+    const ctx = document.getElementById('progressChart').getContext('2d');
+    const chartConfig = {
+      type: 'line',
+      data: {
+        labels: progressData.map(item => item.date),
+        datasets: [{
+          label: 'Progress',
+          data: progressData.map(item => item.progress),
+          borderColor: 'blue',
+          backgroundColor: 'rgba(0,0,255,0.1)',
+          fill: true,
+          tension: 0.2,
+          pointRadius: 5,
+          pointHoverRadius: 7
+        }]
+      },
+      options: {
+        scales: {
+          x: {
+            type: 'time',
+            time: {
+              parser: 'yyyy-MM-dd',
+              unit: 'day',
+              tooltipFormat: 'MMM d, yyyy'
+            },
+            title: { display: true, text: 'Date' }
+          },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: 'Progress Value' }
+          }
+        },
+        plugins: {
+          legend: { display: true }
+        },
+        responsive: true,
+        maintainAspectRatio: false
+      }
+    };
+    const progressChart = new Chart(ctx, chartConfig);
+
+    // Update chart function
+    function updateChart() {
+      progressData.sort((a, b) => new Date(a.date) - new Date(b.date));
+      progressChart.data.labels = progressData.map(item => item.date);
+      progressChart.data.datasets[0].data = progressData.map(item => item.progress);
+      progressChart.update();
+    }
+
+    // Form submission handler
+    const form = document.getElementById('progressForm');
+    form.addEventListener('submit', function(event) {
+      event.preventDefault();
+
+      const date = form.date.value;
+      const progress = parseFloat(form.progress.value);
+
+      // Validate date and progress
+      if (!date || isNaN(progress)) {
+        alert('Please enter valid date and progress value.');
+        return;
+      }
+
+      // Save to localStorage
+      progressData.push({ date, progress });
+      localStorage.setItem(clientId, JSON.stringify(progressData));
+
+      // Update chart
+      updateChart();
+
+      // Send form data to Formspree invisibly
+      fetch(form.action, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: new FormData(form)
+      }).then(response => {
+        if (response.ok) {
+          alert('Progress submitted successfully!');
+          form.reset();
+          form.date.focus();
+        } else {
+          alert('Failed to send progress data. Please try again.');
+        }
+      }).catch(() => {
+        alert('Failed to send progress data. Please check your internet connection.');
+      });
+    });
+
+    // Initial chart render
+    updateChart();
+  </script>
+</body>
+</html>
